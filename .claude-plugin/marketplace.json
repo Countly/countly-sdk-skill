@@ -1,0 +1,24 @@
+{
+  "name": "countly",
+  "owner": {
+    "name": "Countly",
+    "url": "https://countly.com"
+  },
+  "metadata": {
+    "description": "Official Countly skills for AI coding agents",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "countly-integration",
+      "source": "./",
+      "description": "Integrate Countly product analytics with a proper data collection model (sessions, events, user properties, views, crashes, identity) so the dashboard can answer product questions.",
+      "author": {
+        "name": "Countly",
+        "url": "https://countly.com"
+      },
+      "license": "MIT",
+      "keywords": ["countly", "analytics", "sdk", "integration", "tracking"]
+    }
+  ]
+}

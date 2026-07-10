@@ -1,0 +1,23 @@
+name: Build dist formats
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Regenerate dist/
+        run: python3 scripts/build.py
+      - name: Fail if dist/ is out of sync with the skill
+        run: |
+          git diff --exit-code -- dist/ ':(exclude)dist/countly-integration.skill' || {
+            echo "::error::dist/ is stale — run 'python3 scripts/build.py' and commit the result"
+            exit 1
+          }

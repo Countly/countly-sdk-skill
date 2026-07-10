@@ -1,0 +1,63 @@
+{
+  "skill_name": "countly-integration",
+  "evals": [
+    {
+      "id": 1,
+      "name": "react-web-funnel-retention",
+      "prompt": "I have a React web app for an online course platform (signup, browse courses, watch lessons, subscribe to premium). We self-host Countly at https://analytics.mycourses.io, app key is 8f2e-demo. Add Countly analytics so we can see where users drop off before subscribing and whether premium users come back more often. Users can browse anonymously and then log in.",
+      "expected_output": "A tracking plan plus Web SDK integration: init with correct app_key/url, track_sessions enabled, anonymous-then-merge identity (set_id on first login, nothing on logout), a small set of events with low-cardinality segmentation covering the subscribe funnel, plan/user-type as a custom user property (enables retention comparison via cohorts), normalized SPA view names, and a verification note.",
+      "files": [],
+      "assertions": [
+        "Init uses the exact provided app_key (8f2e-demo) and server URL (https://analytics.mycourses.io)",
+        "Session tracking is explicitly enabled on web (Countly.track_sessions or equivalent) — required for the retention question",
+        "Login identity uses anonymous-then-merge: SDK-generated ID first, then set_id/setID with the stable user ID on first login, with a correct statement that merge happens because the previous ID was SDK-generated",
+        "On logout the device ID is left unchanged (no reset to a fresh anonymous ID); a later login as a different account switches identity via set_id WITHOUT merging",
+        "Event taxonomy uses a small set of generic event keys with segmentation — no per-course/per-product event keys",
+        "The subscribe funnel is coverable: distinct events exist for the steps leading to subscription (e.g. signup, lesson started/watched, checkout/subscribe) so a Funnel can be built",
+        "Premium/plan status is stored as a custom user property (not only event segmentation), enabling the premium-vs-free retention comparison via cohorts",
+        "View names are normalized for the SPA (route patterns or human names; no raw course IDs or query strings in view names)",
+        "No high-cardinality values (user IDs, emails, raw entity IDs such as course/lesson IDs, timestamps, raw URLs, free text) are placed in event segmentation values",
+        "Web user-property modifier usage is followed by Countly.userData.save() wherever modifiers are queued",
+        "A tracking plan document exists listing event keys with their segmentation keys and example values",
+        "Deliverable includes verification guidance covering sessions appearing in the dashboard (not only events/merge)"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "android-taxonomy-fix",
+      "prompt": "Our Android app already has Countly but the dashboard is useless — funnels are empty and drill can't answer anything. We record events like purchase_book_123, purchase_book_456 (one per product), and we set the user's device_id to their email after login. Can you fix our analytics setup?",
+      "expected_output": "Diagnosis referencing the 500 event-key limit and cardinality: collapse per-product keys into one Purchase event with segmentation and sum for revenue; replace email-as-device_id with an opaque stable user ID via deviceId().setID() with normalization, explain merge semantics, do-nothing-on-logout; note historic bad keys remain; verification steps.",
+      "files": [],
+      "assertions": [
+        "Diagnoses per-product event keys as the root cause of unusable funnels/drill, referencing the unique event key limit (500 default) and/or dashboard dropdown clutter",
+        "Proposes collapsing to a single purchase event with segmentation, and uses the event's sum field for revenue rather than a segmentation string",
+        "Product identity is NOT kept as an unbounded segmentation value — it is bucketed/categorized, or its cardinality risk (1000 unique values per segmentation key) is explicitly addressed",
+        "Flags email-as-device_id as a PII/identity-hygiene concern and recommends an opaque stable user ID instead",
+        "Recommends normalizing developer-supplied device IDs (e.g. lowercasing/trimming) so case variants don't create duplicate users",
+        "Correctly explains merge semantics: setID merges only when the current device ID is SDK-generated; changing from a developer-supplied ID switches identity without merging",
+        "Logout guidance is do-nothing (no fresh anonymous/temporary ID on logout); account switches are handled at the next login via setID without merge",
+        "Uses correct current Android SDK API names (e.g. Countly.sharedInstance().events().recordEvent(...), deviceId().setID(...))",
+        "Notes that historical data recorded under the old keys/IDs is not retroactively fixed",
+        "Verification steps only verify behavior that is actually possible (e.g. does NOT check for a merge occurring from a developer-supplied/email ID)"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "nodejs-server-side",
+      "prompt": "We have a Node.js backend service (no client SDK) processing document-signing workflows. We want Countly to show how many documents get signed per day, how long signing takes, and which template types fail most. Countly server is at https://countly.internal:3001, app key SIGN123.",
+      "expected_output": "Server-side integration via raw /i (or /i/bulk) or the official Node.js SDK: events with dur for signing duration and low-cardinality template_type/outcome segmentation, a stable device_id strategy (not per-document), timestamp params, POST form-encoded, FIFO retry queueing.",
+      "files": [],
+      "assertions": [
+        "Integration uses the raw /i (or /i/bulk) HTTP API or the official Countly Node.js SDK — no fabricated SDK methods or endpoints",
+        "Uses the exact provided server URL (https://countly.internal:3001) and app key (SIGN123)",
+        "Signing duration is reported via the event's dur field (or a timed event), not as a string inside segmentation",
+        "Template type and signing outcome are queryable with low-cardinality segmentation — either an outcome/status segmentation key or separate started/signed/failed event keys",
+        "Document IDs are NOT used as event keys or segmentation values",
+        "device_id strategy is stable and sensible (e.g. signer/account/service identity), not one identity per document (including as a routine fallback), with rationale given",
+        "Events carry a timestamp (ms) so batched/delayed reporting lands at the correct time",
+        "Failed deliveries (5xx/network errors) are retained in a queue and retried in order rather than dropped after a few quick attempts; permanent 4xx errors may be logged and dropped",
+        "A data model / tracking plan document exists describing the events and their segmentation"
+      ]
+    }
+  ]
+}
