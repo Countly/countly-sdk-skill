@@ -17,9 +17,14 @@ What's inside:
   exact method names per SDK (Web/JS, Android, iOS, Flutter, React Native).
 - **[references/http-api.md](skills/countly-integration/references/http-api.md)** —
   the raw `/i` HTTP ingestion API for server-side integrations.
+- **[references/implementation-plan.md](skills/countly-integration/references/implementation-plan.md)** —
+  the format of the tracking plan in `.countly/implementation-plan.json`.
 
 The guidance is verified against the Countly server source and the official
-docs at [support.countly.com](https://support.countly.com).
+docs at [support.countly.com](https://support.countly.com). For exact SDK
+calls, the skill sends the agent to the
+[Countly SDK documentation](https://github.com/Countly/countly-sdk-documentation)
+repository, a Markdown copy of the help center.
 
 ## Install
 
