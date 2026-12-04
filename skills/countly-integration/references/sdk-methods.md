@@ -1,7 +1,10 @@
 # Countly SDK method cheat sheet
 
-Exact API names per SDK (docs describe SDK 26.1.x behavior; verify against
-the platform's page on https://support.countly.com when versions matter).
+Exact API names per SDK, written for the 26.1.x SDKs (the iOS user profile
+calls need iOS SDK 26.1.2 or later). When versions matter, read the SDK page
+for the app's version in https://github.com/Countly/countly-sdk-documentation:
+`sdk-hub/sdk-specs/<sdk>.md` for the current version, `archive/<major>/` for
+older ones.
 App Key comes from Management → Applications on the Countly server — it is
 NOT the API key. Server URL is the scheme+host of the Countly server.
 
@@ -36,7 +39,7 @@ Countly.user_details({ name: "Jane", email: "jane@x.com",
 Countly.userData.set("plan", "pro");
 Countly.userData.increment("logins");        // set_once, increment_by, multiply,
 Countly.userData.max("high_score", 300);     // max, min, push, push_unique, pull
-Countly.userData.save();                     // REQUIRED to send queued modifiers
+Countly.userData.save();                     // sends queued modifiers now (25.4.4+: also before the next event or session)
 
 // Identity
 Countly.get_device_id(); Countly.get_device_id_type();
@@ -132,7 +135,7 @@ Countly.sharedInstance().views().startView("ProductDetail", segmentation: seg)
 Countly.sharedInstance().views().stopView(withName: "ProductDetail")
 
 // User profile (then save)
-Countly.user().name = "Jane" as CountlyUserDetailsNullableString
+Countly.sharedInstance().userProfile().setProperty("name", value: "Jane")
 Countly.sharedInstance().userProfile().setProperty("plan", value: "pro")
 Countly.sharedInstance().userProfile().save()
 
@@ -140,7 +143,7 @@ Countly.sharedInstance().userProfile().save()
 Countly.sharedInstance().setID("stableUserId")
 
 // Crashes
-Countly.sharedInstance().recordHandledException(exception)
+Countly.sharedInstance().recordException(exception)
 Countly.sharedInstance().recordError("name", stackTrace: Thread.callStackSymbols)
 Countly.sharedInstance().recordCrashLog("breadcrumb")
 ```
@@ -196,8 +199,8 @@ Countly.sessions.beginSession();        // only in manual session mode
   internal events flush immediately). For "event didn't show up" debugging,
   remember the queue.
 - **User profile modifiers** accumulate client-side; they're flushed on
-  `save()` and automatically before session/event requests on mobile — on
-  Web, `userData.save()` is mandatory.
+  `save()` and automatically before session/event requests (mobile, and Web
+  25.4.4 and later). On Web before 25.4.4, `userData.save()` is mandatory.
 - **SDK truncation defaults**: keys 128 chars, string values 256 chars, max
   100 segmentation entries per map, 100 breadcrumbs.
 - Enable SDK debug logging during integration

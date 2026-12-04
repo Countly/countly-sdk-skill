@@ -34,15 +34,31 @@ is always: **design the data model first, write SDK calls second.**
    are needed.
 3. **Choose the identity strategy** (section below) — this is the hardest
    thing to change later.
-4. **Write the tracking plan down** (a `TRACKING.md` or similar in the user's
-   repo): event keys, segmentation keys with example values, user properties,
-   who sets them and when. Get user sign-off on this before writing code if
-   the plan is non-obvious.
+4. **Write the tracking plan down** in `.countly/implementation-plan.json`,
+   the file the Countly MCP server also uses: event keys, segmentation keys
+   with their allowed values, user properties, who sets them and when. The
+   format is in [references/implementation-plan.md](references/implementation-plan.md).
+   Get the person's approval before you write code. If a Countly MCP server
+   is connected, run its `plan_implementation` command instead: it writes the
+   same file and keeps the plan on the server.
 5. **Implement**: init → consent (if required) → identity → sessions →
    events/views/user properties → crashes. Per-SDK method names are in
    [references/sdk-methods.md](references/sdk-methods.md); raw HTTP API for
    server-side integrations is in [references/http-api.md](references/http-api.md).
 6. **Verify** against the checklist at the end.
+
+## When Countly sources disagree
+
+Use each source for what it knows best:
+
+- **Server facts** (limits, the features the server has, SDK behavior
+  settings, the app key): a connected Countly MCP server is right. The limits
+  in this skill are defaults only.
+- **The SDK version** the app uses: the app's own build files are right
+  (Gradle files, `Package.resolved`, `pubspec.lock`, the npm lock file).
+- **Steps and checks**: this skill is right.
+- **Exact SDK calls**: the SDK documentation for the version in the app is
+  right (see References).
 
 ## What powers what — question → data mapping
 
@@ -172,8 +188,11 @@ Modifier operations (`increment`, `multiply`, `max`, `min`, `setOnce`,
 `push`, `pushUnique`, `pull`) update server-side without read-modify-write —
 use `increment` for lifetime counters (`total_purchases`), `max` for
 high-water marks, `setOnce` for first-touch attribution, `pushUnique` for
-tag lists (arrays keep max 50 elements). On Web, call
-`Countly.userData.save()` after queuing modifiers or nothing is sent.
+tag lists (arrays keep max 50 elements). Call `save()`
+(`Countly.userData.save()` on Web) after a set of changes; it sends them at
+once. Current SDKs also send waiting changes before the next event or
+session request; older SDKs, for example Web before 25.4.4, send nothing
+until `save()`.
 
 Every event automatically snapshots the user's properties at event time —
 that's what makes "purchases by plan tier" work in Drill without adding
@@ -269,7 +288,23 @@ and the Countly dashboard (or `/i` responses — 2xx JSON with `"result"`):
   (params, wire formats for events/user_details/crash/consent, bulk
   endpoint). Read for server-side/backend integrations or when debugging
   what the SDK sends.
-- Official docs: https://support.countly.com (SDK docs, Server API
-  Reference, "Designing Events", Integration Strategy series). Prefer
-  fetching the platform's SDK page when method signatures matter — SDKs
-  evolve.
+- [references/implementation-plan.md](references/implementation-plan.md) —
+  the format of the tracking plan in `.countly/implementation-plan.json`.
+- SDK docs: https://github.com/Countly/countly-sdk-documentation, a daily
+  Markdown copy of the help center that assistants can read. Read the raw
+  files from
+  `https://raw.githubusercontent.com/Countly/countly-sdk-documentation/master/`,
+  in this order:
+  1. the feature guide in `sdk-hub/integrating-features/` (push
+     notifications, journeys, remote config, A/B testing, feedback widgets);
+  2. the short code for every SDK in `sdk-hub/quick-access/`;
+  3. for details, the SDK page: `sdk-hub/sdk-specs/<sdk>.md` for the current
+     version, or `archive/<major>/<sdk>-<version>.md` for an older one. Read
+     the SDK version in the app first. When a page has a folder of the same
+     name, read the `README.md` in it and open only the part you need.
+
+  Use the `.md` files, not the `.html` files. People can open the same
+  article on https://support.countly.com through the `url` line at the top
+  of each file. Other guides, such as the Server API Reference, "Designing
+  Events" and the Integration Strategy series, are on
+  https://support.countly.com.

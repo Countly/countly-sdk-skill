@@ -1,7 +1,7 @@
 {
   "name": "countly-integration",
   "description": "Integrate Countly product analytics with a data collection model designed so the dashboard can answer product questions — sessions, events, user properties, views, crashes, identity, and the raw HTTP API.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "Countly",
     "url": "https://countly.com"

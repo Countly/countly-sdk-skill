@@ -18,7 +18,7 @@
         "View names are normalized for the SPA (route patterns or human names; no raw course IDs or query strings in view names)",
         "No high-cardinality values (user IDs, emails, raw entity IDs such as course/lesson IDs, timestamps, raw URLs, free text) are placed in event segmentation values",
         "Web user-property modifier usage is followed by Countly.userData.save() wherever modifiers are queued",
-        "A tracking plan document exists listing event keys with their segmentation keys and example values",
+        "A tracking plan exists in .countly/implementation-plan.json, listing event keys with their segmentation keys and allowed values",
         "Deliverable includes verification guidance covering sessions appearing in the dashboard (not only events/merge)"
       ]
     },
@@ -56,7 +56,7 @@
         "device_id strategy is stable and sensible (e.g. signer/account/service identity), not one identity per document (including as a routine fallback), with rationale given",
         "Events carry a timestamp (ms) so batched/delayed reporting lands at the correct time",
         "Failed deliveries (5xx/network errors) are retained in a queue and retried in order rather than dropped after a few quick attempts; permanent 4xx errors may be logged and dropped",
-        "A data model / tracking plan document exists describing the events and their segmentation"
+        "A tracking plan exists in .countly/implementation-plan.json, describing the events and their segmentation"
       ]
     }
   ]

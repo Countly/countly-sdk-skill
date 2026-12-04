@@ -27,15 +27,31 @@ is always: **design the data model first, write SDK calls second.**
    are needed.
 3. **Choose the identity strategy** (section below) — this is the hardest
    thing to change later.
-4. **Write the tracking plan down** (a `TRACKING.md` or similar in the user's
-   repo): event keys, segmentation keys with example values, user properties,
-   who sets them and when. Get user sign-off on this before writing code if
-   the plan is non-obvious.
+4. **Write the tracking plan down** in `.countly/implementation-plan.json`,
+   the file the Countly MCP server also uses: event keys, segmentation keys
+   with their allowed values, user properties, who sets them and when. The
+   format is in the “The tracking plan file” section below.
+   Get the person's approval before you write code. If a Countly MCP server
+   is connected, run its `plan_implementation` command instead: it writes the
+   same file and keeps the plan on the server.
 5. **Implement**: init → consent (if required) → identity → sessions →
    events/views/user properties → crashes. Per-SDK method names are in
    the “Countly SDK method cheat sheet” section below; raw HTTP API for
    server-side integrations is in the “Countly raw HTTP ingestion API (`/i`)” section below.
 6. **Verify** against the checklist at the end.
+
+## When Countly sources disagree
+
+Use each source for what it knows best:
+
+- **Server facts** (limits, the features the server has, SDK behavior
+  settings, the app key): a connected Countly MCP server is right. The limits
+  in this skill are defaults only.
+- **The SDK version** the app uses: the app's own build files are right
+  (Gradle files, `Package.resolved`, `pubspec.lock`, the npm lock file).
+- **Steps and checks**: this skill is right.
+- **Exact SDK calls**: the SDK documentation for the version in the app is
+  right (see References).
 
 ## What powers what — question → data mapping
 
@@ -165,8 +181,11 @@ Modifier operations (`increment`, `multiply`, `max`, `min`, `setOnce`,
 `push`, `pushUnique`, `pull`) update server-side without read-modify-write —
 use `increment` for lifetime counters (`total_purchases`), `max` for
 high-water marks, `setOnce` for first-touch attribution, `pushUnique` for
-tag lists (arrays keep max 50 elements). On Web, call
-`Countly.userData.save()` after queuing modifiers or nothing is sent.
+tag lists (arrays keep max 50 elements). Call `save()`
+(`Countly.userData.save()` on Web) after a set of changes; it sends them at
+once. Current SDKs also send waiting changes before the next event or
+session request; older SDKs, for example Web before 25.4.4, send nothing
+until `save()`.
 
 Every event automatically snapshots the user's properties at event time —
 that's what makes "purchases by plan tier" work in Drill without adding
@@ -262,10 +281,26 @@ and the Countly dashboard (or `/i` responses — 2xx JSON with `"result"`):
   (params, wire formats for events/user_details/crash/consent, bulk
   endpoint). Read for server-side/backend integrations or when debugging
   what the SDK sends.
-- Official docs: https://support.countly.com (SDK docs, Server API
-  Reference, "Designing Events", Integration Strategy series). Prefer
-  fetching the platform's SDK page when method signatures matter — SDKs
-  evolve.
+- the “The tracking plan file” section below —
+  the format of the tracking plan in `.countly/implementation-plan.json`.
+- SDK docs: https://github.com/Countly/countly-sdk-documentation, a daily
+  Markdown copy of the help center that assistants can read. Read the raw
+  files from
+  `https://raw.githubusercontent.com/Countly/countly-sdk-documentation/master/`,
+  in this order:
+  1. the feature guide in `sdk-hub/integrating-features/` (push
+     notifications, journeys, remote config, A/B testing, feedback widgets);
+  2. the short code for every SDK in `sdk-hub/quick-access/`;
+  3. for details, the SDK page: `sdk-hub/sdk-specs/<sdk>.md` for the current
+     version, or `archive/<major>/<sdk>-<version>.md` for an older one. Read
+     the SDK version in the app first. When a page has a folder of the same
+     name, read the `README.md` in it and open only the part you need.
+
+  Use the `.md` files, not the `.html` files. People can open the same
+  article on https://support.countly.com through the `url` line at the top
+  of each file. Other guides, such as the Server API Reference, "Designing
+  Events" and the Integration Strategy series, are on
+  https://support.countly.com.
 
 
 
@@ -463,10 +498,72 @@ Excess is dropped/aggregated silently — design under the limits.
 
 ---
 
+# The tracking plan file
+
+Write the tracking plan to `.countly/implementation-plan.json` in the app's
+repository. A connected Countly MCP server writes and reads the same file
+through its `plan_implementation` command; when one is connected, follow the
+format the server gives. Without a server, write at least the parts below.
+
+```json
+{
+  "version": 2,
+  "app": { "name": "Acme Shop", "platforms": ["ios", "android"] },
+  "questions": [
+    { "id": "q1", "question": "Where do users drop off between signup and first order?",
+      "capability": "funnel", "events": ["signup_completed", "order_placed"] }
+  ],
+  "identity": { "strategy": "anonymous_then_merge", "user_id": "internal customer id, lowercased" },
+  "analytics": {
+    "sessions": true,
+    "views": { "naming": "route pattern", "examples": ["/product/:id", "Checkout"] },
+    "events": [
+      { "key": "order_placed", "status": "new",
+        "description": "Customer completed checkout and payment succeeded",
+        "segments": [
+          { "name": "payment_method", "type": "string", "required": true, "values": ["card", "wallet", "cod"] },
+          { "name": "first_order", "type": "boolean" }
+        ],
+        "sum": "order total in the store currency",
+        "cardinality_estimate": 6,
+        "sites": [ { "file": "src/checkout/confirm.ts", "where": "after payment succeeds" } ] }
+    ],
+    "user_properties": [
+      { "key": "orders_count", "type": "number", "set_via": "increment", "description": "Lifetime orders" }
+    ],
+    "crashes": true,
+    "consent": { "required": true, "features": ["sessions", "events", "views", "crashes", "users"] }
+  }
+}
+```
+
+- `questions`: the dashboard questions from step 1 of the workflow, each with
+  the Countly feature that answers it (`capability`: funnel, retention, drill,
+  cohort, views, flows, formula, journey) and the events it needs.
+- `identity.strategy`: a short name for the identity strategy you chose, for
+  example `anonymous_then_merge`.
+- `status` of an event: `new` (to add), `existing` (already sent; listed
+  because a question uses it), `modified` (gains segments).
+- `segments`: every segmentation key with its type, and its allowed values
+  when they are a fixed list.
+- `cardinality_estimate`: the number of distinct segment-value combinations
+  you expect. Flag anything above a few hundred.
+- `sites`: where in the code the event is sent, so a reviewer can find it.
+
+Show the person a short summary of the plan (questions, events with their
+segments, identity), not the raw JSON, and get their approval before you
+write code.
+
+
+---
+
 # Countly SDK method cheat sheet
 
-Exact API names per SDK (docs describe SDK 26.1.x behavior; verify against
-the platform's page on https://support.countly.com when versions matter).
+Exact API names per SDK, written for the 26.1.x SDKs (the iOS user profile
+calls need iOS SDK 26.1.2 or later). When versions matter, read the SDK page
+for the app's version in https://github.com/Countly/countly-sdk-documentation:
+`sdk-hub/sdk-specs/<sdk>.md` for the current version, `archive/<major>/` for
+older ones.
 App Key comes from Management → Applications on the Countly server — it is
 NOT the API key. Server URL is the scheme+host of the Countly server.
 
@@ -501,7 +598,7 @@ Countly.user_details({ name: "Jane", email: "jane@x.com",
 Countly.userData.set("plan", "pro");
 Countly.userData.increment("logins");        // set_once, increment_by, multiply,
 Countly.userData.max("high_score", 300);     // max, min, push, push_unique, pull
-Countly.userData.save();                     // REQUIRED to send queued modifiers
+Countly.userData.save();                     // sends queued modifiers now (25.4.4+: also before the next event or session)
 
 // Identity
 Countly.get_device_id(); Countly.get_device_id_type();
@@ -597,7 +694,7 @@ Countly.sharedInstance().views().startView("ProductDetail", segmentation: seg)
 Countly.sharedInstance().views().stopView(withName: "ProductDetail")
 
 // User profile (then save)
-Countly.user().name = "Jane" as CountlyUserDetailsNullableString
+Countly.sharedInstance().userProfile().setProperty("name", value: "Jane")
 Countly.sharedInstance().userProfile().setProperty("plan", value: "pro")
 Countly.sharedInstance().userProfile().save()
 
@@ -605,7 +702,7 @@ Countly.sharedInstance().userProfile().save()
 Countly.sharedInstance().setID("stableUserId")
 
 // Crashes
-Countly.sharedInstance().recordHandledException(exception)
+Countly.sharedInstance().recordException(exception)
 Countly.sharedInstance().recordError("name", stackTrace: Thread.callStackSymbols)
 Countly.sharedInstance().recordCrashLog("breadcrumb")
 ```
@@ -661,8 +758,8 @@ Countly.sessions.beginSession();        // only in manual session mode
   internal events flush immediately). For "event didn't show up" debugging,
   remember the queue.
 - **User profile modifiers** accumulate client-side; they're flushed on
-  `save()` and automatically before session/event requests on mobile — on
-  Web, `userData.save()` is mandatory.
+  `save()` and automatically before session/event requests (mobile, and Web
+  25.4.4 and later). On Web before 25.4.4, `userData.save()` is mandatory.
 - **SDK truncation defaults**: keys 128 chars, string values 256 chars, max
   100 segmentation entries per map, 100 breadcrumbs.
 - Enable SDK debug logging during integration
