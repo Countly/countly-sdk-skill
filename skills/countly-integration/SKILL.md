@@ -89,8 +89,10 @@ server-side operation. Four documented strategies — pick one deliberately:
 2. **Known users only** — init Countly only after login, passing the stable
    user ID as device ID. No anonymous data at all.
 3. **No anonymous data, but init early** — start SDK in temporary/offline ID
-   mode; on login call `setID(userId)` (queued data gets re-stamped and
-   flushed); on logout re-enter temporary mode.
+   mode: the SDK holds its requests on the device. On login call
+   `setID(userId)`: the held data is sent under that ID, with no merge. On
+   logout re-enter temporary mode. Entering this mode removes any consent
+   given, so give it again.
 4. **Anonymous → merge on login (most common for consumer apps)** — start
    with SDK-generated ID; on **first** login call `setID(userId)`. Because
    the previous ID was SDK-generated, the server **merges** the anonymous
@@ -104,7 +106,8 @@ Rules that prevent painful surprises:
 - `setID` merges **only** when the current ID is SDK-generated. If the
   current ID is developer-supplied, it switches identity **without** merge —
   a new user is created, the session ends, timed events are dropped, and
-  **consent is reset**.
+  **consent is reset**. From a temporary ID nothing is merged either: the
+  data held on the device goes to the new ID.
 - Merging is a costly server-side operation — design for **at most one merge
   per user** (the first login). Never reset to a fresh anonymous ID on
   logout: every logout→login cycle would mint a new anonymous user and force
@@ -233,7 +236,7 @@ Enable automatic crash reporting at init (one config flag on mobile,
 If the app needs consent, enable enforcement at init (`require_consent` /
 `setRequiresConsent(true)`) — the SDK then collects nothing until per-feature
 consent is given: `sessions, events, views, location, crashes, users,
-attribution, push, star-rating, remote-config, apm, feedback, ...`.
+attribution, push, star-rating, remote-config, apm, feedback, content, ...`.
 The SDK does **not** persist consent choices — the app must store them and
 re-provide on every init. Identity change without merge resets all consent.
 
@@ -244,6 +247,7 @@ re-provide on every init. Identity change without merge resets all consent.
 | Unique event keys per app | 500 |
 | Segmentation keys per event | 100 |
 | Unique values per segmentation key | 1,000 |
+| Unique values per session metric (app version, device, ...) | 1,000 |
 | Elements kept from an array segmentation value | 10 |
 | Custom user properties | 20 |
 | Elements in a custom-property array | 50 |

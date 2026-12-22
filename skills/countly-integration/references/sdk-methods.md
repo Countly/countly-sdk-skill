@@ -141,6 +141,7 @@ Countly.sharedInstance().userProfile().save()
 
 // Identity
 Countly.sharedInstance().setID("stableUserId")
+Countly.sharedInstance().enableTemporaryDeviceIDMode()
 
 // Crashes
 Countly.sharedInstance().recordException(exception)
@@ -187,14 +188,10 @@ Countly.sessions.beginSession();        // only in manual session mode
 ## Cross-SDK behavior worth remembering
 
 - **`setID` semantics**: current ID SDK-generated → server merge; current ID
-  developer-supplied or temporary → identity switch **without** merge (ends
-  session, drops timed events, resets consent).
-- **Logout: do nothing.** Don't reset to a fresh anonymous ID — that mints a
-  new user and forces another expensive merge at next login. Handle account
-  changes at the next login instead: same user → no call; different user →
-  `setID(newUserId)` (switches without merge, correctly keeping the two
-  accounts separate). Normalize developer-supplied IDs (lowercase, trim)
-  before every `setID`.
+  developer-supplied → identity switch **without** merge (ends session, drops
+  timed events, resets consent); current ID temporary → no merge, and the
+  data held on the device is sent under the new ID. When to call it, and why
+  logout calls nothing, is in "Identity strategy" of the skill.
 - **Event queue**: events batch and flush at 100 by default (feedback/push
   internal events flush immediately). For "event didn't show up" debugging,
   remember the queue.
