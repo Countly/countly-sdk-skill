@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+* Fixed the temporary ID description, where two files disagreed: `setID` from a temporary ID sends the held data under the new ID and does not merge. Entering temporary mode removes consent.
+* Added `content` to the consent features, and the iOS call that enters temporary mode.
+* Removed the repeated logout rules and server limits from the reference files; `SKILL.md` has both.
+
 ## 1.1.0
 
 * !! Breaking change !! The tracking plan now goes to `.countly/implementation-plan.json`, the file the Countly MCP server also uses, instead of `TRACKING.md`. `references/implementation-plan.md` describes the format, and a connected Countly MCP server's `plan_implementation` command writes the same file.

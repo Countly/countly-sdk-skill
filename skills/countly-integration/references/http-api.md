@@ -178,11 +178,3 @@ inherited from the top level.
 If the app has a "salt for checksum" configured, every request must append
 `checksum256=SHA256(payloadWithoutChecksumParam + salt)` (or legacy SHA-1
 `checksum`) or it is rejected.
-
-## Server limits recap
-
-Defaults from server config (Management → Settings; per-app overrides
-possible): 500 unique event keys, 100 segmentation keys/event, 1,000 unique
-values/segmentation key, 1,000 metric values, 20 custom user properties,
-array segmentation truncated to 10 elements, session duration cap 86,400 s.
-Excess is dropped/aggregated silently — design under the limits.
